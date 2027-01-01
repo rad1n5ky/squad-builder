@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7          # Fastball's Diamond Dynasty server, which the tests run
+        with:
+          repository: sam110411/fastball
+          path: fastball
+          sparse-checkout: tools/packages
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile everything
+        run: python -m compileall -q sblib tools tests
+      - name: Run tests (a made-up install, no game files)
+        env:
+          SQUAD_TEST_PACKAGES: ${{ github.workspace }}/fastball/tools/packages
+        run: python -m unittest discover -s tests -v

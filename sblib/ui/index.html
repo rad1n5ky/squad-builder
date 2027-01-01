@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rad1n5ky's Squad Builder</title>
+<link rel="icon" href="/icon">
+<style>
+  /* Colours and type as in League Builder. */
+  @font-face { font-family: "Team"; src: url("/font"); font-display: swap; }
+  :root {
+    --blue: #009cde; --green: #009a44; --stripe: #fff; --bg: #0c1310; --panel: #121c17; --panel2: #18251e; --line: #253a30;
+    --text: #f3f7f4; --dim: #8fa69a; --accent: var(--green); --onaccent: #fff; --warn: #e3b341; --bad: #f0605d; --up: #4cd18a;
+    --sel: #10324a; --grass: #16341f; --grass2: #1a3d25; --dirt: #4a3626; --chalk: #cfd8d2;
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --blue: #0072a8; --green: #00803a; --stripe: #c9d6cf; --bg: #eef3f0; --panel: #fff; --panel2: #f1f6f3; --line: #cddad3;
+    --text: #13201a; --dim: #56695f; --warn: #8a5d00; --bad: #c0302d; --up: #00692f; --sel: #d5ebf7;
+    --grass: #b9d9bf; --grass2: #c6e2cb; --dirt: #d9c1a5; --chalk: #fff; color-scheme: light;
+  }
+  :root[data-theme="cb"] {
+    --blue: #56b4e9; --green: #0072b2; --stripe: #e69f00; --bg: #0e1116; --panel: #151a21; --panel2: #1c232c; --line: #2c3642;
+    --text: #f4f6f8; --dim: #9aa6b2; --warn: #f0e442; --bad: #e69f00; --up: #56b4e9; --sel: #183a55;
+    --grass: #1a2733; --grass2: #1e2e3c; --dirt: #3a3a3a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  h2, h3, nav button, .big, .squadtab, .spot, .stat b { font-family: "Team", "Segoe UI", sans-serif; font-weight: 400; letter-spacing: .03em; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 20px; padding: 12px 20px; background: #121c17; color: #f3f7f4;
+    border-bottom: 3px solid; border-image: linear-gradient(90deg, var(--blue) 0 33%, var(--stripe) 33% 66%, var(--green) 66% 100%) 1; }
+  header img.icon { width: 40px; height: 40px; border-radius: 8px; }
+  header img.banner { height: 36px; }
+  header .team { color: #a9bcb1; }
+  nav { display: flex; gap: 4px; margin-left: auto; }
+  nav button { background: none; border: 0; color: #a9bcb1; padding: 8px 14px; border-radius: 6px; font-size: 16px; text-transform: uppercase; }
+  nav button.on { background: #10324a; color: #f3f7f4; box-shadow: inset 0 -2px var(--blue); }
+  .big { background: var(--accent); color: var(--onaccent); border: 0; border-radius: 6px; padding: 8px 16px; font-size: 16px; text-transform: uppercase; white-space: nowrap; }
+  .plain { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; white-space: nowrap; }
+  .plain:hover:not(:disabled) { border-color: var(--blue); }
+  input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; width: 100%; }
+  main { padding: 14px 20px; }
+  .msg { padding: 9px 14px; border-radius: 6px; margin-bottom: 12px; background: var(--panel2); border-left: 3px solid var(--warn); }
+  .msg.bad { border-color: var(--bad); }
+  .dim { color: var(--dim); }
+  h2 { margin: 0; font-size: 20px; text-transform: uppercase; }
+  h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; color: var(--blue); }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .bar .gap { flex: 1; }
+  .squadtab { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 15px; }
+  .squadtab.on { background: var(--sel); border-color: var(--blue); }
+  .squadtab b { font-weight: 400; color: var(--blue); margin-left: 6px; }
+  .board { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 16px; align-items: start; }
+  .stats { display: flex; gap: 18px; }
+  .stat { font-size: 11px; color: var(--dim); text-transform: uppercase; text-align: center; }
+  .stat b { display: block; font-size: 22px; line-height: 1.1; color: var(--text); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; margin-bottom: 12px; }
+  .field { position: relative; height: 590px; overflow: hidden; padding: 0; }
+  .field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .field .slot { position: absolute; transform: translate(-50%, -50%); }
+  .rows { display: flex; flex-wrap: wrap; gap: 12px; }
+  .rows .box { flex: 1 1 auto; padding: 10px 10px 8px; }
+  .rows h3 { margin-bottom: 12px; }
+  .line { display: flex; gap: 7px; }
+
+  .slot { width: 92px; border: 0; background: none; padding: 0; text-align: center; position: relative; user-select: none; }
+  .rows .slot { width: 68px; }
+  .slot, .pick { cursor: grab; }
+  .face { position: relative; display: block; width: 100%; aspect-ratio: 363 / 512; border-radius: 6px; overflow: hidden; background: var(--tint, #333); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; -webkit-user-drag: none; }
+  .face .drawn { position: absolute; inset: 3px; border-radius: 4px; background: #16201b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 3px; font-size: 10px; line-height: 1.15; text-align: center; }
+  .face .drawn b { font: 400 24px/1 "Team", sans-serif; }
+  .face .drawn em { font: 400 13px/1.1 "Team", sans-serif; }
+  .slot .cap { display: block; font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field .slot .cap { background: rgba(0,0,0,.62); color: #fff; border-radius: 4px; padding: 1px 4px; }
+  .slot .spot { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 1; background: var(--blue); color: #fff; border-radius: 4px; padding: 0 7px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+  .slot .spot.second { background: #b87a00; } .slot .spot.wrong { background: #b3261e; }
+  .slot .capt { position: absolute; top: 4px; right: 4px; z-index: 1; background: var(--warn); color: #111; border-radius: 50%; width: 18px; height: 18px; line-height: 18px; font-size: 11px; font-weight: 700; }
+  .slot.sel .face { outline: 3px solid var(--blue); outline-offset: 1px; }
+  .slot.over .face, li.over { outline: 3px dashed var(--accent); outline-offset: 1px; }
+  .dragging .slot.no, .dragging li.no { opacity: .3; }
+
+  ol.order { list-style: none; margin: 0; padding: 0; }
+  ol.order li { display: grid; grid-template-columns: 18px 30px minmax(0,1fr) 16px 26px; gap: 6px; align-items: center; padding: 0 6px; height: 56px; border-bottom: 1px solid var(--line); cursor: grab; user-select: none; border-radius: 4px; }
+  ol.order li:last-child { border: 0; }
+  ol.order li:hover { background: var(--panel2); } ol.order li.sel { background: var(--sel); }
+  ol.order .n { color: var(--dim); } ol.order .p { color: var(--blue); font-family: "Team"; } ol.order .o { font-family: "Team"; font-size: 17px; text-align: right; }
+  ol.order .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .panel { position: sticky; top: 12px; height: calc(100vh - 146px); min-height: 620px; display: flex; flex-direction: column; gap: 10px; }
+  .now { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 12px; }
+  .now .face { width: 112px; }
+  .now h2 { line-height: 1.15; }
+  .now p { margin: 3px 0; }
+  .ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .ratings div { background: var(--panel2); border-radius: 4px; padding: 2px 7px; display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .ratings b { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .ratings i { font-style: normal; font-size: 11px; margin-left: 3px; } .upp { color: var(--up); } .downn { color: var(--bad); }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { flex: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font-size: 13px; white-space: nowrap; }
+  .tabs button.on { background: var(--sel); border-color: var(--blue); }
+  .filters { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+  .filters .wide { grid-column: span 2; }
+  .filters select.set { border-color: var(--warn); }
+  .found { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--dim); min-height: 22px; }
+  .link { background: none; border: 0; color: var(--blue); padding: 0; text-decoration: underline; font-size: 12px; }
+  .grid { flex: 1; min-height: 160px; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px 10px; align-content: start; padding: 4px; }
+  .pick { background: none; border: 0; padding: 0; text-align: left; min-width: 0; }
+  .pick span { display: block; font-size: 11px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .face { margin-bottom: 4px; }
+  .pick.sel .face { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .pick.taken { cursor: default; } .pick.taken .face { opacity: .35; }
+  .empty { grid-column: 1 / -1; color: var(--dim); text-align: center; padding: 30px 10px; }
+  .crew { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 16px; align-items: start; }
+  .crew .box { margin-bottom: 12px; } .crew .panel { margin: 0; }
+  .form { display: grid; grid-template-columns: 1fr 1fr 120px; gap: 10px 12px; }
+  .form label, .hue { font-size: 12px; color: var(--dim); } .form input, .form select { display: block; margin-top: 4px; font-size: 15px; color: var(--text); }
+  .hues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .hue input { display: block; height: 64px; padding: 4px; margin-top: 4px; cursor: pointer; }
+  .hue code { color: var(--text); }
+  .wear { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .thing { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; min-width: 0; }
+  .thing:hover { border-color: var(--blue); } .thing.on { border-color: var(--blue); background: var(--sel); }
+  .thing h3 { margin: 0 0 6px; } .thing .nm { display: block; font-size: 12px; line-height: 1.3; min-height: 2.6em; margin-top: 6px; overflow-wrap: anywhere; }
+  .shot { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--bg); color: var(--dim); font-size: 12px; overflow: hidden; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
+  #things { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .set { max-width: 820px; } .set .box { margin-bottom: 14px; } .set p { margin: 6px 0; }
+  .inline { display: flex; gap: 8px; }
+  .installs button { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; margin-top: 6px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: 380px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog p { margin: 10px 0; } dialog .inline { justify-content: flex-end; margin-top: 16px; }
+  #busy { position: fixed; inset: 0 0 auto; height: 3px; z-index: 9; background: linear-gradient(90deg, transparent, var(--blue), var(--green), transparent) 0/50% 100% no-repeat; animation: slide 1s linear infinite; }
+  @keyframes slide { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+  @media (prefers-reduced-motion: reduce) { #busy { animation: none; background-size: 100%; } }
+  @media (max-width: 1500px) { .slot { width: 80px; } .field { height: 540px; } ol.order li { height: 50px; } .board { grid-template-columns: minmax(0,1fr) 420px; } .top { grid-template-columns: minmax(0,1fr) 230px; } }
+  @media (max-width: 1280px) { .top { grid-template-columns: 1fr; } .board { grid-template-columns: minmax(0,1fr) 380px; } .line { flex-wrap: wrap; } header .team { display: none; } }
+  @media (max-width: 1280px) { .crew { grid-template-columns: minmax(0,1fr) 380px; } .wear { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 900px) { .crew { grid-template-columns: 1fr; } .board { grid-template-columns: 1fr; } .panel { position: static; height: 85vh; } header { flex-wrap: wrap; } .slot { width: 64px; } }
+</style>
+</head>
+<body>
+<div id="busy" hidden></div>
+<header>
+  <img class="icon" src="/icon" alt="">
+  <img class="banner" src="/banner" alt="Squad Builder">
+  <span class="team" id="team"></span>
+  <nav><button data-tab="squads" class="on">Squads</button><button data-tab="crew">Team</button><button data-tab="settings">Settings</button></nav>
+  <button class="big" id="launch" disabled>Launch game</button>
+</header>
+<main>
+  <div id="flash" role="status"></div>
+  <section id="squads" hidden>
+    <div class="bar" id="bar"></div>
+    <div class="board">
+      <div>
+        <div class="top"><div class="box field" id="field"></div><div class="box"><h3>Batting order</h3><ol class="order" id="order"></ol></div></div>
+        <div class="rows">
+          <div class="box"><h3>Bench</h3><div class="line" id="bench"></div></div>
+          <div class="box"><h3>Rotation</h3><div class="line" id="starters"></div></div>
+          <div class="box"><h3>Bullpen</h3><div class="line" id="relief"></div></div>
+        </div>
+      </div>
+      <aside class="box panel">
+        <div id="now"></div>
+        <div class="tabs" id="tabs"></div>
+        <div class="filters" id="filters"></div>
+        <div class="found" id="found"></div>
+        <div class="grid" id="grid"></div>
+      </aside>
+    </div>
+  </section>
+  <section id="crew" hidden>
+    <div class="crew">
+      <div>
+        <div class="box"><div class="bar"><h2>Name and details</h2><span class="gap"></span><button class="plain" id="crewundo" data-do="undo">Undo</button></div><div class="form">
+          <label>Location<input data-t="location" maxlength="24"></label><label>Name<input data-t="name" maxlength="24"></label><label>Abbreviation<input data-t="abbreviation" maxlength="4"></label>
+          <label>Announcers say (location)<select data-t="audio_comm_location"></select></label><label>Announcers say (name)<select data-t="audio_comm_name"></select></label></div></div>
+        <div class="box"><h2 style="margin-bottom:10px">Team colors</h2><div class="hues" id="hues"></div></div>
+        <div class="box"><h2 style="margin-bottom:10px">Uniforms and equipment</h2><div class="wear" id="wear"></div></div>
+      </div>
+      <aside class="box panel"><h2 id="thingtitle"></h2><input id="thingq" type="search" aria-label="Search"><div class="found" id="thingcount"></div><div class="grid" id="things"></div></aside>
+    </div>
+  </section>
+  <section id="settings" class="set" hidden></section>
+</main>
+<dialog id="dialog"><form method="dialog"><h2></h2><p></p><input maxlength="24" aria-label="Squad name"><div class="inline">
+  <button class="plain" value="" formnovalidate>Cancel</button><button class="big" value="ok"></button></div></form></dialog>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const POS = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
+const LONG = ["Pitcher", "Catcher", "First base", "Second base", "Third base", "Shortstop", "Left field", "Center field", "Right field", "Designated hitter"];
+const PLACE = {1: [50, 86], 2: [77, 57], 3: [62, 37], 4: [23, 57], 5: [38, 37], 6: [14, 21], 7: [50, 14.5], 8: [86, 21], 9: [87, 85]};
+const HITTING = ["CON L", "CON R", "PWR L", "PWR R", "VIS", "DISC", "CLT", "SPD", "STEAL", "FLD", "ARM", "ACC", "REAC", "BLK", "BUNT", "DRAG"];
+const PITCHING = ["STA", "H/9 L", "H/9 R", "K/9 L", "K/9 R", "BB/9", "HR/9", "CLT", "CTRL", "VELO", "BRK"];
+const RARITY = ["Red Diamond", "Diamond", "Gold", "Silver", "Bronze", "Common"];
+const TINT = {"Red Diamond": "#c8324b", Diamond: "#2f8fd0", Gold: "#c9a136", Silver: "#98a3ad", Bronze: "#a1693c", Common: "#5d6a63"};
+const ANY = {q: "", rarity: "", series: "", team: "", bats: "", throws: "", min: "", sort: "ovr"};
+let A = {}, S = null, CARDS = new Map(), LIST = [], spot = {group: "lineup", index: 0}, picked = null, tab = 0, shown = [], drag = null;
+let F = {...ANY}, view = "squads";
+
+// ---- talking to the app ------------------------------------------------------------------------------------------
+let busy = 0;
+async function api(op, body = {}) {
+  const slow = setTimeout(() => $("#busy").hidden = false, 200); busy++;
+  try {
+    const r = await fetch("/api/" + op, op === "about" ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    return await r.json();
+  } catch (e) { return {error: "The app isn't responding. Start Squad Builder again."}; }
+  finally { clearTimeout(slow); if (!--busy) $("#busy").hidden = true; }
+}
+function flash(text, bad) { $("#flash").innerHTML = text ? `<div class="msg ${bad ? "bad" : ""}">${esc(text)}</div>` : ""; }
+let working = false;
+async function change(op, body) {          // one change at a time: the next one is made in the squad it leaves behind
+  if (working) return false;
+  working = true;
+  try {
+    const r = await api(op, body);
+    if (r.error) { flash(r.error, true); return false; }
+    flash(r.stale ? "The save had changed since it was opened, so it was loaded again. Your last click wasn't carried out." : "");
+    take(r); draw();
+    return !r.stale;
+  } finally { working = false; }
+}
+function take(r) {
+  if (r.cards) { LIST = r.cards; CARDS = new Map(LIST.map(c => [c.id, c])); picked = null; options(); }
+  S = r;
+}
+const at = (group, index) => S.squad.rows.find(r => r.group === group && r.index === index);
+const current = () => at(spot.group, spot.index);
+
+// ---- cards -------------------------------------------------------------------------------------------------------
+function face(c) {
+  const img = c.art ? `<img src="/art/${esc(c.art)}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : "";
+  return `<span class="face" style="--tint:${TINT[c.rarity] || "#555"}"><span class="drawn"><b>${c.ovr}</b><em>${esc(c.last)}</em><span>${esc(c.pos)}<br>${esc(c.team || c.short)}</span></span>${img}</span>`;
+}
+const seriesOf = c => c.disc ? "Live (game roster)" : c.series;
+function slot(r) {
+  const label = r.group === "lineup" ? POS[r.at] : r.pos;
+  const fits = r.fits === 1 ? ["second", "Secondary position"] : r.fits === 2 ? ["wrong", "Out of position"] : ["", ""];
+  return `<button class="slot ${on(r) ? "sel" : ""}" draggable="true" data-g="${r.group}" data-i="${r.index}" title="${esc(r.name)}, ${r.ovr} ${esc(r.series)}${fits[1] ? ". " + fits[1] : ""}">
+    <span class="spot ${fits[0]}">${esc(label)}</span>${r.captain ? '<span class="capt" title="Captain">C</span>' : ""}${face(r)}<span class="cap">${r.ovr} ${esc(r.last)}</span></button>`;
+}
+const on = r => r.group === spot.group && r.index === spot.index;
+
+// ---- the squad ---------------------------------------------------------------------------------------------------
+const GROUND = `<svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="600" fill="var(--panel2)"/>
+  <path d="M500 575 L20 200 Q500 -150 980 200 Z" fill="var(--grass)"/><path d="M500 575 L150 302 Q500 40 850 302 Z" fill="var(--grass2)"/>
+  <path d="M500 575 L240 372 Q500 140 760 372 Z" fill="var(--dirt)"/><path d="M500 520 L335 390 L500 262 L665 390 Z" fill="var(--grass2)"/>
+  <ellipse cx="500" cy="400" rx="26" ry="17" fill="var(--dirt)"/><ellipse cx="500" cy="548" rx="48" ry="30" fill="var(--dirt)"/>
+  <path d="M500 560 L20 185 M500 560 L980 185" stroke="var(--chalk)" stroke-width="2" opacity=".6" fill="none"/></svg>`;
+function draw() {
+  const rows = S.squad.rows, of = g => rows.filter(r => r.group === g), st = S.squad.stats;
+  $("#team").textContent = S.team;
+  $("#field").innerHTML = GROUND + of("lineup").map(r => slot(r).replace('class="slot', `style="left:${PLACE[r.at][0]}%;top:${PLACE[r.at][1]}%" class="slot`)).join("");
+  $("#order").innerHTML = of("lineup").map(r => `<li draggable="true" data-g="lineup" data-i="${r.index}" data-order="1" class="${on(r) ? "sel" : ""}">
+    <span class="n">${r.index + 1}</span><span class="p">${POS[r.at]}</span><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="dim" title="Bats">${esc(r.bats)}</span><span class="o">${r.ovr}</span></li>`).join("");
+  for (const g of ["bench", "starters", "relief"]) $("#" + g).innerHTML = of(g).map(slot).join("");
+  const full = S.squads.length >= S.room;
+  $("#bar").innerHTML = S.squads.map(q => `<button class="squadtab ${q.active ? "on" : ""}" data-use="${q.index}" ${q.active ? 'aria-current="true"' : ""}>${esc(q.name)}<b>${q.ovr}</b></button>`).join("") +
+    `<button class="plain" data-do="new" ${full ? "disabled" : ""}>New</button><button class="plain" data-do="copy" ${full ? "disabled" : ""}>Duplicate</button><button class="plain" data-do="rename">Rename</button>
+     <button class="plain" data-do="delete" ${S.squads.length < 2 ? "disabled" : ""}>Delete</button><button class="plain" data-do="best">Generate best squad</button>
+     <button class="plain" data-do="undo" ${S.undo ? "" : "disabled"} title="${S.undo ? "Undo: " + esc(S.undo) : ""}">Undo</button><span class="gap"></span>
+     <span class="stats">${[["Overall", st.ovr], ["Contact", st.con], ["Power", st.pwr], ["Speed", st.spd], ["Defense", st.def], ["Pitching", st.pit]].map(([n, v]) => `<span class="stat"><b>${v}</b>${n}</span>`).join("")}</span>`;
+  drawPanel();
+  drawCrew();
+}
+
+// ---- the team ----------------------------------------------------------------------------------------------------
+const WEAR = {home: "Home", away: "Road", 0: "Team bat", 14: "Team socks"}, isKit = key => key === "home" || key === "away";
+const HUE = ["Primary", "Secondary", "Tertiary"], CREATED = {id: 0, name: "Created uniform", art: ""}, NONE = {id: 0, name: "None", art: ""};
+let KIT = {uniforms: [], gear: {}, voices: {}}, worn = "home", things = [];
+// The save has whole numbers: saturation and brightness to 255, and hue to 255, too (to 360 if one is over 255).
+const hues = () => S.details.wide ? 360 : 255;
+function toHex([h, s, v]) {
+  h = h / hues() * 6; s /= 255; v /= 255;
+  return "#" + [5, 3, 1].map(n => { const k = (n + h) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, "0"); }).join("");
+}
+function fromHex(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+  const h = !d ? 0 : v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round(h / 6 * hues()), v ? Math.round(d / v * 255) : 0, v];
+}
+function wearing(key) {
+  if (!isKit(key)) return KIT.gear[key]?.find(x => x.id === S.details.gear[key]) || (S.details.gear[key] ? {...NONE, id: -1, name: "Another item"} : NONE);
+  const w = S.details.uniforms[key];
+  if (w.created) return CREATED;
+  if (!w.uniform) return {id: -1, name: "A club's standard uniform", art: ""};
+  const kit = KIT.uniforms.find(x => x.id === w.uniform) || {name: "Another uniform", art: ""};
+  return w.mixed ? {...kit, id: -1, name: kit.name + ", mixed pieces"} : kit;
+}
+const shot = (x, text) => `<span class="shot">${text}${x.art ? `<img src="/item/${esc(x.art)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+const blank = x => x === CREATED ? "Made in the game" : x === NONE ? "None" : "No picture";
+function drawCrew(force) {
+  if (view !== "crew") return;
+  const D = S.details;
+  $$("[data-t]").forEach(el => {
+    const key = el.dataset.t, value = D.texts[key] ?? D.voices[key];
+    if (el.tagName === "SELECT") {
+      const rows = KIT.voices[key] || [];
+      el.innerHTML = (rows.some(r => r[0] === value) ? "" : `<option value="${value}">${value ? "Another one" : "Not set"}</option>`) + rows.map(([n, t]) => `<option value="${n}">${esc(t)}</option>`).join("");
+      el.disabled = !rows.length; el.value = value;
+    } else if (force || el !== document.activeElement) el.value = value;
+  });
+  $("#crewundo").disabled = !S.undo; $("#crewundo").title = S.undo ? "Undo: " + S.undo : "";
+  $("#hues").innerHTML = HUE.map((t, i) => { const c = toHex(D.colors.slice(i * 3, i * 3 + 3)); return `<label class="hue">${t} <code>${c}</code><input type="color" data-hue="${i}" value="${c}"></label>`; }).join("");
+  $("#wear").innerHTML = ["home", "away", "0", "14"].map(key => { const t = WEAR[key], x = wearing(key); return `<button class="thing ${key === worn ? "on" : ""}" data-wear="${key}"><h3>${t}</h3>${shot(x, blank(x))}<span class="nm">${esc(x.name)}</span></button>`; }).join("");
+  drawThings();
+}
+function drawThings() {
+  const q = plain($("#thingq").value.trim()).split(/\s+/), kit = isKit(worn), now = wearing(worn).id;
+  $("#thingtitle").textContent = kit ? WEAR[worn] + " uniform" : WEAR[worn];
+  $("#thingq").placeholder = kit ? "Search by team or uniform" : "Search by name";
+  things = [kit ? CREATED : NONE, ...(kit ? KIT.uniforms : KIT.gear[worn] || [])].filter(x => q.every(word => plain(x.name).includes(word)));
+  $("#thingcount").textContent = `${things.length.toLocaleString()} to choose from`;
+  $("#things").innerHTML = things.map(x => `<button class="thing ${x.id === now ? "on" : ""}" data-thing="${x.id}" title="${esc(x.file || "")}">${shot(x, blank(x))}<span class="nm">${esc(x.name)}</span></button>`).join("") || '<div class="empty">Nothing with that name.</div>';
+}
+async function edit(values) {                      // one after the other, so that tabbing quickly loses nothing
+  while (working) await new Promise(done => setTimeout(done, 30));
+  if (!await change("team", {values})) drawCrew(true);
+}
+document.addEventListener("change", e => {
+  const el = e.target, key = el.dataset.t;
+  if (key) edit({[key]: el.tagName === "SELECT" ? +el.value : el.value.trim()});
+  else if (el.dataset.hue) {
+    const [h, s, b] = fromHex(el.value), which = HUE[el.dataset.hue].toLowerCase();
+    edit({[which + "_hue"]: h, [which + "_saturation"]: s, [which + "_brightness"]: b});
+  }
+});
+
+// ---- the card list -----------------------------------------------------------------------------------------------
+const kind = () => spot.group === "starters" ? "starters" : spot.group === "relief" ? "relief" : "hitters";
+function fitsGroup(c, group) {
+  if (group === "starters") return c.spot === 0 && c.starter;
+  if (group === "relief") return c.spot === 0 && !c.starter;
+  return c.spot > 0;
+}
+function tabOf(c, pos) { return c.spot === pos ? 0 : c.second.includes(pos) ? 1 : 2; }
+const fieldSpot = () => { const r = current(); return r.group === "lineup" && r.at < 9 ? r.at : 0; };
+function options() {
+  const all = key => [...new Set(LIST.map(c => c[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const sel = (key, first, values, cls = "") => `<select data-f="${key}" class="${cls} ${F[key] && key !== "sort" ? "set" : ""}" aria-label="${first}"><option value="">${first}</option>${values.map(v => { const [x, t] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(x)}" ${F[key] === String(x) ? "selected" : ""}>${esc(t)}</option>`; }).join("")}</select>`;
+  const names = kind() === "hitters" ? HITTING : PITCHING;
+  if (F.sort !== "ovr" && F.sort !== "name" && !names.includes(F.sort)) F.sort = "ovr";
+  const focus = document.activeElement?.dataset?.f;
+  $("#filters").innerHTML = `<input class="wide" data-f="q" type="search" placeholder="Search by name" aria-label="Search by name" value="${esc(F.q)}">` +
+    sel("series", "All series", all("series"), "wide") + sel("rarity", "All rarities", RARITY, "wide") + sel("team", "All teams", all("team"), "wide") +
+    sel("min", "Any OVR", ["99", "95", "90", "85", "80", "75", "70"].map(v => [v, v === "99" ? "99" : v + "+"])) +
+    `<select data-f="sort" aria-label="Sort by">${[["ovr", "Sort: OVR"], ["name", "Sort: name"], ...names.map(n => [n, "Sort: " + n])].map(([v, t]) => `<option value="${v}" ${F.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` +
+    sel("bats", "Bats", [["L", "Bats L"], ["R", "Bats R"], ["S", "Bats S"]]) + sel("throws", "Throws", [["L", "Throws L"], ["R", "Throws R"]]);
+  if (focus) $(`#filters [data-f="${focus}"]`)?.focus();
+}
+const plain = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function filtered() {
+  const inside = new Set(S.squad.rows.map(r => r.id)), q = plain(F.q.trim()), min = +F.min || 0;
+  return LIST.filter(c => fitsGroup(c, spot.group) && !inside.has(c.id) && c.ovr >= min && (!F.rarity || c.rarity === F.rarity) &&
+    (!F.series || c.series === F.series) && (!F.team || c.team === F.team) && (!F.bats || c.bats === F.bats) &&
+    (!F.throws || c.throws === F.throws) && (!q || plain(c.name).includes(q)));
+}
+function drawPanel() {
+  const r = current(), pos = fieldSpot();
+  if (picked && (!fitsGroup(picked, spot.group) || S.squad.rows.some(x => x.id === picked.id))) picked = null;
+  drawNow();
+  const cards = filtered(), counts = [0, 0, 0];
+  if (pos) cards.forEach(c => counts[tabOf(c, pos)]++);
+  $("#tabs").hidden = !pos;
+  $("#tabs").innerHTML = pos ? [POS[pos], "Secondary", "Out of position"].map((t, i) => `<button data-tabno="${i}" class="${tab === i ? "on" : ""}">${t} <span class="dim">${counts[i]}</span></button>`).join("") : "";
+  shown = pos ? cards.filter(c => tabOf(c, pos) === tab) : cards;
+  const names = kind() === "hitters" ? HITTING : PITCHING, k = names.indexOf(F.sort);
+  if (F.sort === "name") shown.sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first) || b.ovr - a.ovr);
+  else if (k >= 0) shown.sort((a, b) => b.ratings[k] - a.ratings[k] || b.ovr - a.ovr);
+  const set = Object.keys(ANY).some(key => key !== "sort" && F[key]);
+  $("#found").innerHTML = `<span>${shown.length.toLocaleString()} card${shown.length === 1 ? "" : "s"}${S.unlocked ? "" : " you own"}</span>${set ? '<button class="link" data-clear>Clear filters</button>' : ""}`;
+  const grid = $("#grid"); grid.scrollTop = 0; grid.innerHTML = "";
+  if (!shown.length) grid.innerHTML = `<div class="empty">No cards here${set ? " with these filters" : ""}.</div>`;
+  more();
+}
+function more() {
+  const grid = $("#grid"), from = $$(".pick", grid).length;
+  if (from >= shown.length) return;
+  const old = current(), others = new Set(S.squad.rows.filter(r => r.id !== old.id).map(r => r.player));
+  grid.insertAdjacentHTML("beforeend", shown.slice(from, from + 40).map(c => {
+    const taken = others.has(c.player);
+    return `<button class="pick ${taken ? "taken" : ""} ${picked?.id === c.id ? "sel" : ""}" draggable="${!taken}" data-id="${c.id}" title="${esc(c.name)}, ${c.ovr} ${esc(c.series)}${taken ? ". Another card of this player is in the squad" : ""}">${face(c)}<span><b>${c.ovr}</b> ${esc(c.name)}</span><span class="dim">${taken ? "In squad" : esc(seriesOf(c))}</span></button>`;
+  }).join(""));
+}
+function drawNow() {
+  const old = current(), c = picked || old, names = c.spot ? HITTING : PITCHING;
+  const where = old.group === "lineup" ? LONG[old.at] : {bench: "Bench", starters: `Starter ${old.index + 1}`, relief: "Bullpen"}[old.group];
+  const second = c.second.length ? ` (also ${c.second.map(p => POS[p]).join(", ")})` : "";
+  const cell = (n, i) => {
+    const v = c.ratings[i], d = picked && Boolean(old.spot) === Boolean(c.spot) ? v - old.ratings[i] : 0;
+    return `<div>${n}<span><b>${v}</b>${d ? `<i class="${d > 0 ? "upp" : "downn"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</span></div>`;
+  };
+  $("#now").innerHTML = `<div class="now">${face(c)}<div><h3>${esc(where)}</h3><h2>${esc(c.name)}</h2>
+    <p><b>${c.ovr}</b> ${esc(c.rarity)} · ${esc(c.pos)}${esc(second)}</p><p class="dim">${esc(seriesOf(c))} · ${esc(c.team)}<br>Bats ${esc(c.bats)}, throws ${esc(c.throws)}</p>
+    ${c.pitches.length ? `<p class="dim">${c.pitches.map(p => esc(p[0]) + (p[1] ? ` ${p[1]}` : "")).join(", ")}</p>` : ""}
+    ${picked ? `<p class="inline"><button class="big" data-add>Add to squad</button><button class="plain" data-back>Cancel</button></p><p class="dim">Takes the place of ${esc(old.name)} (${old.ovr})</p>` : ""}</div></div>
+    <div class="ratings" style="margin-top:10px">${names.map(cell).join("")}</div>`;
+}
+
+// ---- clicks ------------------------------------------------------------------------------------------------------
+function choose(group, index) {
+  const before = kind();
+  spot = {group, index}; picked = null; tab = 0;
+  if (kind() !== before) options();
+  draw();
+}
+function pick(id) {
+  picked = CARDS.get(id) || null;
+  $$("#grid .pick").forEach(b => b.classList.toggle("sel", +b.dataset.id === id));
+  drawNow();
+}
+const add = (id, group, index) => change("assign", {item: id, group, index});
+const DO = {
+  best: async () => await ask("Generate best squad", "Fills this squad with the highest overall cards you can use.", "Generate") !== null && change("best"),
+  undo: () => change("undo"),
+  new: async () => { const name = await ask("New squad", "Starts with your starter team, as in the game.", "Create", `Squad ${S.squads.length + 1}`); if (name) change("new", {name}); },
+  copy: async () => { const name = await ask("Duplicate squad", "", "Duplicate", (active().name + " copy").slice(0, 24)); if (name) change("copy", {name}); },
+  rename: async () => { const name = await ask("Rename squad", "", "Rename", active().name); if (name) change("rename", {name}); },
+  delete: async () => await ask("Delete squad", `Delete ${active().name}? Your cards stay yours.`, "Delete") !== null && change("delete", {index: active().index}),
+};
+const active = () => S.squads.find(q => q.active);
+function ask(title, text, button, name) {          // -> the name, "" without one, null for Cancel
+  const d = $("#dialog"), input = $("input", d);
+  $("h2", d).textContent = title; $("p", d).textContent = text; $("p", d).hidden = !text; $(".big", d).textContent = button;
+  input.hidden = name === undefined; input.required = name !== undefined; input.value = name || "";
+  d.returnValue = ""; d.showModal(); if (!input.hidden) input.select(); else $(".big", d).focus();
+  return new Promise(done => d.addEventListener("close", () => done(d.returnValue ? input.value.trim() : null), {once: true}));
+}
+// Enter in the name box means the main button, not Cancel (the first one in the form).
+$("#dialog input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#dialog .big").click(); } });
+document.addEventListener("click", e => {
+  const hit = s => e.target.closest(s);
+  let el;
+  if ((el = hit("[data-wear]"))) { worn = el.dataset.wear; $("#thingq").value = ""; drawCrew(); $("#things").scrollTop = 0; }
+  else if ((el = hit("[data-thing]"))) { const item = +el.dataset.thing; if (item !== wearing(worn).id) change(...(isKit(worn) ? ["uniform", {side: worn, item}] : ["gear", {slot: +worn, item}])); }
+  else if ((el = hit("nav button"))) show(el.dataset.tab);
+  else if ((el = hit("[data-g]"))) choose(el.dataset.g, +el.dataset.i);
+  else if ((el = hit(".pick:not(.taken)"))) pick(+el.dataset.id);
+  else if (hit("[data-add]")) add(picked.id, spot.group, spot.index);
+  else if (hit("[data-back]")) pick(0);
+  else if ((el = hit("[data-tabno]"))) { tab = +el.dataset.tabno; drawPanel(); }
+  else if ((el = hit("[data-use]"))) { if (!el.classList.contains("on")) change("use", {index: +el.dataset.use}); }
+  else if ((el = hit("[data-do]"))) DO[el.dataset.do]();
+  else if (hit("[data-clear]")) { F = {...ANY, sort: F.sort}; options(); drawPanel(); }
+  else if ((el = hit("[data-folder]"))) folder(el.dataset.folder);
+  else if (hit("#usefolder")) folder($("#gamefolder").value);
+  else if (hit("#openbackups")) api("backups").then(r => r.error && flash(r.error));
+  else if (hit("#openkits")) api("kits").then(r => r.error && flash(r.error));
+  else if (hit("#launch")) api("launch").then(r => { flash(r.error || "", true); about(); });
+});
+document.addEventListener("dblclick", e => { const el = e.target.closest(".pick:not(.taken)"); if (el) add(+el.dataset.id, spot.group, spot.index); });
+let typing;
+$("#thingq").addEventListener("input", drawThings);
+$("#filters").addEventListener("input", e => {
+  const key = e.target.dataset.f; F[key] = e.target.value;
+  if (key !== "q" && key !== "sort") e.target.classList.toggle("set", !!e.target.value);
+  clearTimeout(typing); typing = setTimeout(drawPanel, key === "q" ? 120 : 0);
+});
+$("#grid").addEventListener("scroll", e => { const g = e.target; if (g.scrollTop + g.clientHeight > g.scrollHeight - 500) more(); });
+
+// ---- drag and drop -----------------------------------------------------------------------------------------------
+function target(el) {                              // may what is being dragged be dropped on this spot?
+  const group = el.dataset.g, index = +el.dataset.i, order = !!el.dataset.order;
+  if (drag.id) {
+    const c = CARDS.get(drag.id), old = at(group, index);
+    return !order && fitsGroup(c, group) && !S.squad.rows.some(r => r.player === c.player && r.id !== old.id);
+  }
+  if (drag.group === group && drag.index === index || order !== drag.order) return false;
+  return fitsGroup(at(drag.group, drag.index), group) && fitsGroup(at(group, index), drag.group);
+}
+document.addEventListener("dragstart", e => {
+  const el = e.target.closest?.("[data-g], .pick"); if (!el) return;
+  drag = el.dataset.id ? {id: +el.dataset.id} : {group: el.dataset.g, index: +el.dataset.i, order: !!el.dataset.order};
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "card");
+  setTimeout(() => { if (!drag) return; document.body.classList.add("dragging"); $$("[data-g]").forEach(s => s.classList.toggle("no", !target(s) && s !== el)); });
+});
+document.addEventListener("dragover", e => {
+  const el = drag && e.target.closest("[data-g]");
+  $$(".over").forEach(x => x !== el && x.classList.remove("over"));
+  if (el && target(el)) { e.preventDefault(); el.classList.add("over"); }
+});
+const stopDrag = () => { drag = null; document.body.classList.remove("dragging"); $$(".over, .no").forEach(x => x.classList.remove("over", "no")); };
+document.addEventListener("drop", async e => {
+  const el = drag && e.target.closest("[data-g]"); if (!el || !target(el)) return;
+  e.preventDefault();
+  const from = drag, group = el.dataset.g, index = +el.dataset.i; stopDrag();
+  // Moved on the field the two keep their turns at bat, so the dropped player's row stays the same.
+  const stays = !from.id && !from.order && from.group === "lineup" && group === "lineup";
+  const done = await (from.id ? add(from.id, group, index) : change("move", {from: [from.group, from.index], to: [group, index], order: from.order}));
+  if (done) choose(stays ? from.group : group, stays ? from.index : index);
+});
+document.addEventListener("dragend", stopDrag);
+
+// ---- settings ----------------------------------------------------------------------------------------------------
+async function folder(path) {
+  const r = await api("folder", {folder: path});
+  if (r.error) return flash(r.error, true);
+  flash(""); S = null; spot = {group: "lineup", index: 0}; F = {...ANY}; await about(); show("squads");
+}
+async function drawSettings() {
+  $("#settings").innerHTML = `<div class="box"><h2>Game folder</h2><p class="dim">The folder with mlb.exe (Fastball) or FastballX.exe in it.</p>
+    <div class="inline"><input id="gamefolder" aria-label="Game folder" value="${esc(A.folder)}" placeholder="C:\\Games\\..."><button class="big" id="usefolder">Use</button></div>
+    <div class="installs" id="installs"><p class="dim">Looking for installs…</p></div></div>
+    <div class="box"><h2>Colors</h2><p><select id="theme" aria-label="Colors">${[["dark", "Dark"], ["light", "Light"], ["cb", "Color-blind friendly"]].map(([v, t]) => `<option value="${v}" ${A.theme === v ? "selected" : ""}>${t}</option>`).join("")}</select></p></div>
+    <div class="box"><h2>Backups</h2><p class="dim">Your save is copied before the first change each time. The last 20 copies are kept.</p><button class="plain" id="openbackups" ${A.folder ? "" : "disabled"}>Open backups</button></div>
+    <div class="box"><h2>Your own uniform pictures</h2><p class="dim">Put a .png or .webp in this folder with the game's name for the uniform, such as UNI_SEA-CC1H.png. Point at a uniform on the Team tab to see its name. The game's files stay as they are.</p><button class="plain" id="openkits">Open pictures folder</button></div>
+    <p class="dim">Squad Builder ${esc(A.version)}</p>`;
+  $("#theme").onchange = async e => { document.documentElement.dataset.theme = A.theme = e.target.value; await api("theme", {theme: A.theme}); };
+  const r = await api("find"), box = $("#installs");
+  const others = (r.found || []).filter(i => i.folder.toLowerCase() !== A.folder.toLowerCase());
+  box.innerHTML = others.length ? "<p class=\"dim\">Found on this PC:</p>" + others.map(i => `<button class="plain" data-folder="${esc(i.folder)}"><span>${esc(i.folder)}</span><span class="dim">${esc(i.kind)}${i.team ? "" : ", no team yet"}</span></button>`).join("") : "";
+}
+async function about() {
+  const was = A.running, r = await api("about");
+  if (r.error) return;
+  A = r; document.documentElement.dataset.theme = A.theme;
+  $("#launch").disabled = !A.launch || A.running; $("#launch").textContent = A.running ? "Game running" : "Launch game";
+  if (was && !A.running && view !== "settings") load();          // what was changed in the game
+}
+async function pictures() {                       // the Team tab's lists, with the pictures as they are now
+  const lists = await api("lists");
+  if (lists.error) return flash(lists.error, true);
+  if (lists.uniforms && JSON.stringify(lists) !== JSON.stringify(KIT)) {
+    const top = $("#things").scrollTop;
+    KIT = lists; drawCrew(); $("#things").scrollTop = top;
+  }
+}
+async function load() {
+  const r = await api("load");
+  if (r.error) { $("#squads").hidden = $("#crew").hidden = true; flash(r.error, !r.setup); if (r.setup) show("settings"); return; }
+  take(r); if (view !== "settings") $("#" + view).hidden = false; draw();
+  if (view === "crew") {
+    flash(""); return pictures();
+  }
+  flash(!r.listed ? "This install has no card list from theshow.com, so only Live cards show. Run fetch-cards.bat in its packages folder to get the rest."
+    : !r.unlocked ? "Only cards you own can be used. Turn on Unlock All Cards in the game's Diamond Dynasty settings for all of them." : "");
+}
+function show(name) {
+  view = name;
+  $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  $("#settings").hidden = name !== "settings"; for (const tab of ["squads", "crew"]) $("#" + tab).hidden = name !== tab || !S;
+  if (name === "settings") drawSettings(); else { flash(""); load(); }
+}
+window.addEventListener("focus", () => { if (view === "crew" && S && !busy) pictures(); });
+setInterval(() => { if (!document.hidden && !busy) about(); }, 5000);
+new EventSource("/api/open");                    // the app ends when no window has this open any more
+about().then(() => show("squads"));
+</script>
+</body>
+</html>

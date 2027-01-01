@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.spec
+.vscode/
+.idea/
+*.zip
+# never game files or saves
+*.BIN
+*.TEX
+dd-state*.json

@@ -1,0 +1,69 @@
+name: Windows app
+
+# Builds SquadBuilder.exe on Windows. On a published release it's attached to that release;
+# run it by hand (Actions -> Windows app -> Run workflow) to get it as a download from the run.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write          # to attach the exe to the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7          # Fastball's Diamond Dynasty server, which the tests run
+        with:
+          repository: sam110411/fastball
+          path: fastball
+          sparse-checkout: tools/packages
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build tools
+        run: python -m pip install -r packaging/requirements.txt
+      - name: Tests
+        env:
+          SQUAD_TEST_PACKAGES: ${{ github.workspace }}/fastball/tools/packages
+        run: python -m unittest discover -s tests
+      - name: Build SquadBuilder.exe
+        shell: pwsh
+        run: |
+          $version = python tools/build_meta.py version-file
+          $icon = python tools/build_meta.py icon
+          $pyi = @("--onefile", "--noconsole", "--name", "SquadBuilder", "--noconfirm",
+                    "--add-data", "sblib/ui;sblib/ui", "--add-data", "sblib/worker.py;sblib", "--add-data", "assets;assets",
+                    "--version-file", $version)
+          if ($icon) { $pyi += @("--icon", $icon) } else { $pyi += @("--icon", "NONE") }   # no Python logo
+          python -m PyInstaller @pyi squad_builder.py
+      - name: Check it starts and answers
+        shell: pwsh
+        run: |
+          $env:APPDATA = "$env:RUNNER_TEMP\appdata"
+          $p = Start-Process dist\SquadBuilder.exe -ArgumentList "--no-browser" -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            try { $r = Invoke-WebRequest http://127.0.0.1:8766/ -UseBasicParsing; if ($r.Content -match "Squad Builder") { $ok = $true; break } } catch {}
+          }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw "The exe didn't start" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SquadBuilder
+          path: dist/SquadBuilder.exe
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$env:TAG" dist/SquadBuilder.exe --clobber --repo "${{ github.repository }}"
