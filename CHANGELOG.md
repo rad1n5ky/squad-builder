@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Position filter for the bench and the DH: cards with that position, and in a second tab those with it as a secondary one.
+
 ## 0.3.0
 - Runs in a window of its own, without a console window beside it. Closing the window ends the app.
 

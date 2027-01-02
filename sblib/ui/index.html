@@ -206,7 +206,7 @@ const HITTING = ["CON L", "CON R", "PWR L", "PWR R", "VIS", "DISC", "CLT", "SPD"
 const PITCHING = ["STA", "H/9 L", "H/9 R", "K/9 L", "K/9 R", "BB/9", "HR/9", "CLT", "CTRL", "VELO", "BRK"];
 const RARITY = ["Red Diamond", "Diamond", "Gold", "Silver", "Bronze", "Common"];
 const TINT = {"Red Diamond": "#c8324b", Diamond: "#2f8fd0", Gold: "#c9a136", Silver: "#98a3ad", Bronze: "#a1693c", Common: "#5d6a63"};
-const ANY = {q: "", rarity: "", series: "", team: "", bats: "", throws: "", min: "", sort: "ovr"};
+const ANY = {q: "", pos: "", rarity: "", series: "", team: "", bats: "", throws: "", min: "", sort: "ovr"};
 let A = {}, S = null, CARDS = new Map(), LIST = [], spot = {group: "lineup", index: 0}, picked = null, tab = 0, shown = [], drag = null;
 let F = {...ANY}, view = "squads";
 
@@ -234,8 +234,9 @@ async function change(op, body) {          // one change at a time: the next one
   } finally { working = false; }
 }
 function take(r) {
-  if (r.cards) { LIST = r.cards; CARDS = new Map(LIST.map(c => [c.id, c])); picked = null; options(); }
+  if (r.cards) { LIST = r.cards; CARDS = new Map(LIST.map(c => [c.id, c])); picked = null; }
   S = r;
+  if (r.cards) options();
 }
 const at = (group, index) => S.squad.rows.find(r => r.group === group && r.index === index);
 const current = () => at(spot.group, spot.index);
@@ -348,17 +349,18 @@ function fitsGroup(c, group) {
 }
 function tabOf(c, pos) { return c.spot === pos ? 0 : c.second.includes(pos) ? 1 : 2; }
 const fieldSpot = () => { const r = current(); return r.group === "lineup" && r.at < 9 ? r.at : 0; };
+const anySpot = () => kind() === "hitters" && !fieldSpot();      // bench and DH: no position of their own, so there is a filter
 function options() {
   const all = key => [...new Set(LIST.map(c => c[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const sel = (key, first, values, cls = "") => `<select data-f="${key}" class="${cls} ${F[key] && key !== "sort" ? "set" : ""}" aria-label="${first}"><option value="">${first}</option>${values.map(v => { const [x, t] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(x)}" ${F[key] === String(x) ? "selected" : ""}>${esc(t)}</option>`; }).join("")}</select>`;
   const names = kind() === "hitters" ? HITTING : PITCHING;
   if (F.sort !== "ovr" && F.sort !== "name" && !names.includes(F.sort)) F.sort = "ovr";
   const focus = document.activeElement?.dataset?.f;
-  $("#filters").innerHTML = `<input class="wide" data-f="q" type="search" placeholder="Search by name" aria-label="Search by name" value="${esc(F.q)}">` +
-    sel("series", "All series", all("series"), "wide") + sel("rarity", "All rarities", RARITY, "wide") + sel("team", "All teams", all("team"), "wide") +
+  $("#filters").innerHTML = `<input class="wide" data-f="q" type="search" placeholder="Search by name" aria-label="Search by name" value="${esc(F.q)}">` + (anySpot() ? sel("pos", "All positions", POS.slice(1, 9).map((t, i) => [i + 1, t]), "wide") : "") +
+    sel("series", "All series", all("series"), "wide") + sel("team", "All teams", all("team"), "wide") + sel("rarity", "All rarities", RARITY, "wide") +
     sel("min", "Any OVR", ["99", "95", "90", "85", "80", "75", "70"].map(v => [v, v === "99" ? "99" : v + "+"])) +
     `<select data-f="sort" aria-label="Sort by">${[["ovr", "Sort: OVR"], ["name", "Sort: name"], ...names.map(n => [n, "Sort: " + n])].map(([v, t]) => `<option value="${v}" ${F.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` +
-    sel("bats", "Bats", [["L", "Bats L"], ["R", "Bats R"], ["S", "Bats S"]]) + sel("throws", "Throws", [["L", "Throws L"], ["R", "Throws R"]]);
+    sel("bats", "Bats", [["L", "Bats L"], ["R", "Bats R"], ["S", "Bats S"]], anySpot() ? "wide" : "") + sel("throws", "Throws", [["L", "Throws L"], ["R", "Throws R"]], anySpot() ? "wide" : "");
   if (focus) $(`#filters [data-f="${focus}"]`)?.focus();
 }
 const plain = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -369,18 +371,20 @@ function filtered() {
     (!F.throws || c.throws === F.throws) && (!q || plain(c.name).includes(q)));
 }
 function drawPanel() {
-  const r = current(), pos = fieldSpot();
+  const r = current(), field = fieldSpot(), pos = field || (anySpot() ? +F.pos : 0);
+  if (!field && tab > 1) tab = 0;
+  if (!!$('#filters [data-f="pos"]') !== anySpot()) options();      // the spot, or what stands there, has changed
   if (picked && (!fitsGroup(picked, spot.group) || S.squad.rows.some(x => x.id === picked.id))) picked = null;
   drawNow();
   const cards = filtered(), counts = [0, 0, 0];
   if (pos) cards.forEach(c => counts[tabOf(c, pos)]++);
   $("#tabs").hidden = !pos;
-  $("#tabs").innerHTML = pos ? [POS[pos], "Secondary", "Out of position"].map((t, i) => `<button data-tabno="${i}" class="${tab === i ? "on" : ""}">${t} <span class="dim">${counts[i]}</span></button>`).join("") : "";
+  $("#tabs").innerHTML = pos ? [POS[pos], "Secondary", ...(field ? ["Out of position"] : [])].map((t, i) => `<button data-tabno="${i}" class="${tab === i ? "on" : ""}">${t} <span class="dim">${counts[i]}</span></button>`).join("") : "";
   shown = pos ? cards.filter(c => tabOf(c, pos) === tab) : cards;
   const names = kind() === "hitters" ? HITTING : PITCHING, k = names.indexOf(F.sort);
   if (F.sort === "name") shown.sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first) || b.ovr - a.ovr);
   else if (k >= 0) shown.sort((a, b) => b.ratings[k] - a.ratings[k] || b.ovr - a.ovr);
-  const set = Object.keys(ANY).some(key => key !== "sort" && F[key]);
+  const set = Object.keys(ANY).some(key => key !== "sort" && F[key] && (key !== "pos" || anySpot()));
   $("#found").innerHTML = `<span>${shown.length.toLocaleString()} card${shown.length === 1 ? "" : "s"}${S.unlocked ? "" : " you own"}</span>${set ? '<button class="link" data-clear>Clear filters</button>' : ""}`;
   const grid = $("#grid"); grid.scrollTop = 0; grid.innerHTML = "";
   if (!shown.length) grid.innerHTML = `<div class="empty">No cards here${set ? " with these filters" : ""}.</div>`;
@@ -465,7 +469,7 @@ document.addEventListener("dblclick", e => { const el = e.target.closest(".pick:
 let typing;
 $("#thingq").addEventListener("input", drawThings);
 $("#filters").addEventListener("input", e => {
-  const key = e.target.dataset.f; F[key] = e.target.value;
+  const key = e.target.dataset.f; F[key] = e.target.value; if (key === "pos") tab = 0;
   if (key !== "q" && key !== "sort") e.target.classList.toggle("set", !!e.target.value);
   clearTimeout(typing); typing = setTimeout(drawPanel, key === "q" ? 120 : 0);
 });
