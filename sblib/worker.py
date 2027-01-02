@@ -221,7 +221,9 @@ class Squads:
                 squad = self.team.active_squad()
             else:
                 squad = (entry.get("loaned") if self.team.unlock_all_cards else None) or entry["squad"]
-            out.append(dict(index=index, name=entry["name"], ovr=self.bridge.build_ovr(dict(squad=squad)),
+            items = [item for item, _ in squad["lineup"]] + squad["bench"] + squad["starters"] + squad["relief"]
+            players = sorted({self.team.cards[item].player_id for item in items if item in self.team.cards})
+            out.append(dict(index=index, name=entry["name"], players=players, ovr=self.bridge.build_ovr(dict(squad=squad)),
                             active=index == builds["active"]))
         return out
 

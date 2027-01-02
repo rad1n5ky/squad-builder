@@ -145,6 +145,15 @@ class Squads(unittest.TestCase):
         self.state.close()
         self.assertEqual(len(self.ask("load")["squads"]), 10)
 
+    def test_who_is_in_which_squad(self):
+        players = {row["player"] for row in self.start["squad"]["rows"]}
+        self.assertEqual(set(self.start["squads"][0]["players"]), players)
+        self.ask("new", name="Third")
+        best = self.ask("best")
+        self.assertEqual(set(best["squads"][0]["players"]), players)             # the first squad, now not in use
+        self.assertEqual(set(best["squads"][1]["players"]), {row["player"] for row in best["squad"]["rows"]})
+        self.assertNotEqual(best["squads"][0]["players"], best["squads"][1]["players"])
+
     def test_only_the_squads_change_and_only_in_the_save(self):
         files, before = self.files(), json.loads(self.save.read_text(encoding="utf-8"))
         self.ask("best")

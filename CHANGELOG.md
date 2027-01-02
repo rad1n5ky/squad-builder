@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+- **Not on another squad** above the cards hides the players who are in one of your other squads.
+
+## 0.3.2
+- Players who are in another of your squads have its name under their cards. They can still be picked.
+
 ## 0.3.1
 - Position filter for the bench and the DH: cards with that position, and in a second tab those with it as a secondary one.
 

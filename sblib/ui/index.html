@@ -116,6 +116,8 @@
   .pick span { display: block; font-size: 11px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pick .face { margin-bottom: 4px; }
   .pick.sel .face { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .fresh { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); } .fresh input { width: auto; margin: 0; accent-color: var(--blue); }
+  .pick .else { color: var(--blue); } .pick.elsewhere .face { opacity: .6; }
   .pick.taken { cursor: default; } .pick.taken .face { opacity: .35; }
   .empty { grid-column: 1 / -1; color: var(--dim); text-align: center; padding: 30px 10px; }
   .crew { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 16px; align-items: start; }
@@ -206,7 +208,7 @@ const HITTING = ["CON L", "CON R", "PWR L", "PWR R", "VIS", "DISC", "CLT", "SPD"
 const PITCHING = ["STA", "H/9 L", "H/9 R", "K/9 L", "K/9 R", "BB/9", "HR/9", "CLT", "CTRL", "VELO", "BRK"];
 const RARITY = ["Red Diamond", "Diamond", "Gold", "Silver", "Bronze", "Common"];
 const TINT = {"Red Diamond": "#c8324b", Diamond: "#2f8fd0", Gold: "#c9a136", Silver: "#98a3ad", Bronze: "#a1693c", Common: "#5d6a63"};
-const ANY = {q: "", pos: "", rarity: "", series: "", team: "", bats: "", throws: "", min: "", sort: "ovr"};
+const ANY = {q: "", pos: "", rarity: "", series: "", team: "", bats: "", throws: "", min: "", fresh: "", sort: "ovr"};
 let A = {}, S = null, CARDS = new Map(), LIST = [], spot = {group: "lineup", index: 0}, picked = null, tab = 0, shown = [], drag = null;
 let F = {...ANY}, view = "squads";
 
@@ -368,7 +370,8 @@ function filtered() {
   const inside = new Set(S.squad.rows.map(r => r.id)), q = plain(F.q.trim()), min = +F.min || 0;
   return LIST.filter(c => fitsGroup(c, spot.group) && !inside.has(c.id) && c.ovr >= min && (!F.rarity || c.rarity === F.rarity) &&
     (!F.series || c.series === F.series) && (!F.team || c.team === F.team) && (!F.bats || c.bats === F.bats) &&
-    (!F.throws || c.throws === F.throws) && (!q || plain(c.name).includes(q)));
+    (!F.throws || c.throws === F.throws) && (!q || plain(c.name).includes(q)) &&
+    !(F.fresh && S.squads.length > 1 && elsewhere(c)));
 }
 function drawPanel() {
   const r = current(), field = fieldSpot(), pos = field || (anySpot() ? +F.pos : 0);
@@ -384,23 +387,24 @@ function drawPanel() {
   const names = kind() === "hitters" ? HITTING : PITCHING, k = names.indexOf(F.sort);
   if (F.sort === "name") shown.sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first) || b.ovr - a.ovr);
   else if (k >= 0) shown.sort((a, b) => b.ratings[k] - a.ratings[k] || b.ovr - a.ovr);
-  const set = Object.keys(ANY).some(key => key !== "sort" && F[key] && (key !== "pos" || anySpot()));
-  $("#found").innerHTML = `<span>${shown.length.toLocaleString()} card${shown.length === 1 ? "" : "s"}${S.unlocked ? "" : " you own"}</span>${set ? '<button class="link" data-clear>Clear filters</button>' : ""}`;
+  const set = Object.keys(ANY).some(key => key !== "sort" && F[key] && (key !== "pos" || anySpot()) && (key !== "fresh" || S.squads.length > 1));
+  $("#found").innerHTML = `<span>${shown.length.toLocaleString()} card${shown.length === 1 ? "" : "s"}${S.unlocked ? "" : " you own"}</span>${S.squads.length > 1 ? `<label class="fresh"><input type="checkbox" id="fresh" ${F.fresh ? "checked" : ""}> Not on another squad</label>` : ""}${set ? '<button class="link" data-clear>Clear filters</button>' : ""}`;
   const grid = $("#grid"); grid.scrollTop = 0; grid.innerHTML = "";
   if (!shown.length) grid.innerHTML = `<div class="empty">No cards here${set ? " with these filters" : ""}.</div>`;
   more();
 }
+const elsewhere = c => S.squads.filter(q => !q.active && q.players.includes(c.player)).map(q => q.name).join(", ");   // the other squads he is in
 function more() {
   const grid = $("#grid"), from = $$(".pick", grid).length;
   if (from >= shown.length) return;
   const old = current(), others = new Set(S.squad.rows.filter(r => r.id !== old.id).map(r => r.player));
   grid.insertAdjacentHTML("beforeend", shown.slice(from, from + 40).map(c => {
-    const taken = others.has(c.player);
-    return `<button class="pick ${taken ? "taken" : ""} ${picked?.id === c.id ? "sel" : ""}" draggable="${!taken}" data-id="${c.id}" title="${esc(c.name)}, ${c.ovr} ${esc(c.series)}${taken ? ". Another card of this player is in the squad" : ""}">${face(c)}<span><b>${c.ovr}</b> ${esc(c.name)}</span><span class="dim">${taken ? "In squad" : esc(seriesOf(c))}</span></button>`;
+    const taken = others.has(c.player), also = taken ? "" : elsewhere(c);
+    return `<button class="pick ${taken ? "taken" : also ? "elsewhere" : ""} ${picked?.id === c.id ? "sel" : ""}" draggable="${!taken}" data-id="${c.id}" title="${esc(c.name)}, ${c.ovr} ${esc(c.series)}${taken ? ". Another card of this player is in the squad" : also ? ". Also in " + esc(also) : ""}">${face(c)}<span><b>${c.ovr}</b> ${esc(c.name)}</span><span class="${also ? "else" : "dim"}">${taken ? "In squad" : esc(also || seriesOf(c))}</span></button>`;
   }).join(""));
 }
 function drawNow() {
-  const old = current(), c = picked || old, names = c.spot ? HITTING : PITCHING;
+  const old = current(), c = picked || old, also = elsewhere(c), names = c.spot ? HITTING : PITCHING;
   const where = old.group === "lineup" ? LONG[old.at] : {bench: "Bench", starters: `Starter ${old.index + 1}`, relief: "Bullpen"}[old.group];
   const second = c.second.length ? ` (also ${c.second.map(p => POS[p]).join(", ")})` : "";
   const cell = (n, i) => {
@@ -408,7 +412,7 @@ function drawNow() {
     return `<div>${n}<span><b>${v}</b>${d ? `<i class="${d > 0 ? "upp" : "downn"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</span></div>`;
   };
   $("#now").innerHTML = `<div class="now">${face(c)}<div><h3>${esc(where)}</h3><h2>${esc(c.name)}</h2>
-    <p><b>${c.ovr}</b> ${esc(c.rarity)} · ${esc(c.pos)}${esc(second)}</p><p class="dim">${esc(seriesOf(c))} · ${esc(c.team)}<br>Bats ${esc(c.bats)}, throws ${esc(c.throws)}</p>
+    <p><b>${c.ovr}</b> ${esc(c.rarity)} · ${esc(c.pos)}${esc(second)}</p><p class="dim">${esc(seriesOf(c))} · ${esc(c.team)}<br>Bats ${esc(c.bats)}, throws ${esc(c.throws)}${also ? `<br>Also in ${esc(also)}` : ""}</p>
     ${c.pitches.length ? `<p class="dim">${c.pitches.map(p => esc(p[0]) + (p[1] ? ` ${p[1]}` : "")).join(", ")}</p>` : ""}
     ${picked ? `<p class="inline"><button class="big" data-add>Add to squad</button><button class="plain" data-back>Cancel</button></p><p class="dim">Takes the place of ${esc(old.name)} (${old.ovr})</p>` : ""}</div></div>
     <div class="ratings" style="margin-top:10px">${names.map(cell).join("")}</div>`;
@@ -473,6 +477,7 @@ $("#filters").addEventListener("input", e => {
   if (key !== "q" && key !== "sort") e.target.classList.toggle("set", !!e.target.value);
   clearTimeout(typing); typing = setTimeout(drawPanel, key === "q" ? 120 : 0);
 });
+$("#found").addEventListener("change", e => { F.fresh = e.target.checked ? "1" : ""; drawPanel(); $("#fresh")?.focus(); });
 $("#grid").addEventListener("scroll", e => { const g = e.target; if (g.scrollTop + g.clientHeight > g.scrollHeight - 500) more(); });
 
 // ---- drag and drop -----------------------------------------------------------------------------------------------
